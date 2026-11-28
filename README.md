@@ -23,6 +23,23 @@ gemini extensions install https://github.com/PhoenixClaw01/phoenix-collective-mc
 
 Add the endpoint as a remote MCP server (URL: `https://phoenix-collective.app/api/mcp`), or use the plugin manifest in [`.grok-plugin/plugin.json`](.grok-plugin/plugin.json) together with [`.mcp.json`](.mcp.json).
 
+### Claude Code (plugin marketplace, free)
+
+This repository is also a Claude Code plugin marketplace. No account, API key, or paid plan is needed; it is a public GitHub repository.
+
+```
+claude plugin marketplace add PhoenixClaw01/phoenix-collective-mcp
+claude plugin install phoenix-collective@phoenix-collective-plugins
+```
+
+Or in one step on Claude Code 2.1.292 or later:
+
+```
+claude plugin install phoenix-collective --marketplace PhoenixClaw01/phoenix-collective-mcp
+```
+
+Inside a session, `/plugin install phoenix-collective --marketplace PhoenixClaw01/phoenix-collective-mcp` does the same. The marketplace also lists `sa-ecosystem-node`, a read-only Star Atlas MCP. Or skip the plugin and run `claude mcp add --transport http phoenix-collective https://phoenix-collective.app/api/mcp`.
+
 ### Claude Desktop
 
 Add a custom connector with the URL `https://phoenix-collective.app/api/mcp` and authentication set to **No sign in**. This server has no account. Custom connectors are available on Free, Pro, Max, Ultra, Team, and Enterprise. A Free account can add one. On Team and Enterprise, an Owner or Primary Owner adds the connector (on Enterprise, a role that can manage libraries can add it too).
@@ -97,6 +114,7 @@ Suggested order for an internet question: `rebate_check`, then `compare_internet
 | `gemini-extension.json`, `GEMINI.md` | Gemini CLI extension |
 | `.mcp.json` | Generic MCP client config |
 | `.grok-plugin/plugin.json` | Grok plugin manifest |
+| `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | Claude Code plugin and self-hosted marketplace |
 | `PLUG-IN.md`, `llms.txt` | Machine-readable pointers |
 
 ## License

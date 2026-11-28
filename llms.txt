@@ -7,6 +7,7 @@
 - Human page: https://phoenix-collective.app/connect
 - Discovery: https://phoenix-collective.app/.well-known/mcp.json
 - Privacy: https://phoenix-collective.app/privacy
+- Claude Code plugin marketplace (free): claude plugin marketplace add PhoenixClaw01/phoenix-collective-mcp, then claude plugin install phoenix-collective@phoenix-collective-plugins
 - Source of these files: https://github.com/PhoenixClaw01/phoenix-collective-mcp
 
 ## Point an agent here
