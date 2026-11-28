@@ -10,5 +10,6 @@
   "homepage": "https://phoenix-collective.app/connect",
   "repository": "https://github.com/PhoenixClaw01/phoenix-collective-mcp",
   "license": "Apache-2.0",
+  "privacyPolicyUrl": "https://phoenix-collective.app/privacy",
   "keywords": ["phoenix-collective", "canada", "rural-internet", "rebates", "mcp"]
 }
