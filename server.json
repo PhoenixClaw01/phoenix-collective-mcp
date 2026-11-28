@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.PhoenixClaw01/phoenix-collective",
-  "title": "Phoenix Collective",
   "description": "Rural Canada internet help: rebates, sourced comparisons, Starlink offer. Read-only. No sign-in.",
+  "title": "Phoenix Collective",
   "version": "0.1.2",
   "websiteUrl": "https://phoenix-collective.app/connect",
   "remotes": [

@@ -25,7 +25,28 @@ Add the endpoint as a remote MCP server (URL: `https://phoenix-collective.app/ap
 
 ### Claude Desktop
 
-Open Settings, then Connectors, then Add custom connector. Enter `https://phoenix-collective.app/api/mcp` and save. (Custom connectors need a Claude plan that supports them.) For a config-file client, use [`.mcp.json`](.mcp.json):
+Add a custom connector with the URL `https://phoenix-collective.app/api/mcp` and authentication set to **No sign in**. This server has no account. Custom connectors are available on Free, Pro, Max, Ultra, Team, and Enterprise. A Free account can add one. On Team and Enterprise, an Owner or Primary Owner adds the connector (on Enterprise, a role that can manage libraries can add it too).
+
+Anthropic's custom-connector guide gives these paths:
+
+- **Pro and Max:** Customize, then Connectors, then **+ Add**, then **Add custom connector**. Enter a name and the URL, continue, choose **No sign in**, then **Add**.
+- **Team and Enterprise:** Organization settings, then Connectors, then **Add**, then **Custom**, then **Web**, with the same URL and **No sign in**. Members then connect it from Customize, then Connectors.
+
+A second current help article describes the same control as Customize, then Connectors, then **Add**, then **Custom**, then **Web**. Remote connectors are reached from Anthropic's cloud, so the URL has to be public HTTPS on port 443.
+
+Sources: [Get started with custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) and [Use connectors to extend Claude's capabilities](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities).
+
+### ChatGPT (custom connector by URL)
+
+Do not turn on Developer mode. On ChatGPT on the web, open **Plugins**, select the plus button, then **Add custom MCP server**. Enter a name. Under Connection, enter `https://phoenix-collective.app/api/mcp`. Set authentication to **No authentication**. Acknowledge the risk warning, then select **Create as a plugin**. Install the plugin before using it. In a chat, type `@` and select it.
+
+OpenAI's help center says full custom MCP connections are for ChatGPT Business and Enterprise/Edu on the web. On Business, only admins and owners can create and publish them. On Enterprise/Edu, admins control who can create a connection, and only admins and owners can publish it. The same article says Pro accounts can connect a custom MCP server for read and fetch tools. Every tool on this server is read-only.
+
+Sources: [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and [Add custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server).
+
+### Config-file clients
+
+Use [`.mcp.json`](.mcp.json). This is the client config shape, not the Claude Desktop custom-connector screen:
 
 ```json
 {
@@ -37,10 +58,6 @@ Open Settings, then Connectors, then Add custom connector. Enter `https://phoeni
   }
 }
 ```
-
-### ChatGPT (custom connector by URL)
-
-Enable Developer mode (Settings, then Connectors, then Advanced), choose Create, and enter the URL `https://phoenix-collective.app/api/mcp` with authentication set to none. Availability depends on your ChatGPT plan.
 
 ### Any other MCP client
 
