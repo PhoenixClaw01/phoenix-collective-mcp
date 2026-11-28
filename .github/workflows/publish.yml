@@ -1,0 +1,101 @@
+# Tokenless npm publish via OIDC trusted publishing.
+# No NPM_TOKEN, no secrets, and no pull_request_target.
+#
+# One-time setup on npmjs.com:
+#   package phoenix-collective-mcp → Settings → Trusted Publisher → GitHub Actions
+#     Organization or user: PhoenixClaw01
+#     Repository:           phoenix-collective-mcp
+#     Workflow filename:    publish.yml
+#     Environment name:     (leave blank)
+#     Allowed actions:      also enable "npm publish"
+#       Configurations created after 2026-09-03 default to
+#       "npm stage publish" only; this workflow runs `npm publish`.
+#
+# A newly created trusted-publisher configuration must complete its
+# first successful publish within 2 days. After that works, switch
+# Publishing access to "Require two-factor authentication and
+# disallow tokens" and revoke the existing NPM_TOKEN.
+#
+# Trigger: a non-prerelease GitHub Release whose tag matches
+# package.json (vX.Y.Z or X.Y.Z) and whose commit is already on main.
+
+name: Publish Package
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event.release.prerelease == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require the tag to be on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "Refusing to publish: ${GITHUB_SHA} is not an ancestor of origin/main."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Require the tag to match package.json version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          tag="$RELEASE_TAG"
+          if [ "$tag" != "v$version" ] && [ "$tag" != "$version" ]; then
+            echo "Refusing to publish: release tag '$tag' does not match package.json version '$version'."
+            exit 1
+          fi
+
+      - name: Ensure npm CLI supports trusted publishing
+        run: |
+          set -euo pipefail
+          npm install -g --ignore-scripts --registry https://registry.npmjs.org npm@12.2.3
+          npm --version
+          node -e '
+            const { execSync } = require("node:child_process");
+            const current = execSync("npm --version", { encoding: "utf8" }).trim();
+            const [maj, min, pat] = current.split(".").map(Number);
+            const ok = maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1)));
+            if (!ok) {
+              console.error("Trusted publishing requires npm >= 11.5.1, got " + current);
+              process.exit(1);
+            }
+          '
+
+      - name: Run tests
+        run: npm test
+
+      - name: Pack check
+        run: npm pack --dry-run
+
+      - name: Publish to npm (OIDC, no token)
+        run: npm publish --provenance --access public
