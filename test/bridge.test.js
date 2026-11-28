@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
 import { Readable, PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import {
   DEFAULT_USER_AGENT,
   PACKAGE_VERSION,
   SERVERS,
+  SseParser,
   encodeStdio,
   extractMessages,
   flushRest,
@@ -15,6 +15,7 @@ import {
   postMessage,
   runBridge,
 } from '../src/bridge.js';
+import { listen, parseNdjson, readJson, sse } from './support.js';
 
 test('parseArgs defaults to the Collective endpoint and the npx User-Agent', () => {
   const options = parseArgs([]);
@@ -51,52 +52,123 @@ test('parseSse reads one or more event: message blocks', () => {
   assert.equal(messages[1].method, 'notifications/progress');
 });
 
-test('extractMessages reads Content-Length frames and leftover NDJSON', () => {
-  const first = { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} };
-  const second = { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} };
-  const buffer = `${encodeStdio(first)}${JSON.stringify(second)}\n`;
-  const { messages, rest } = extractMessages(buffer);
-  assert.deepEqual(messages, [first, second]);
-  assert.equal(rest, '');
-  assert.deepEqual(flushRest(''), []);
+test('SseParser handles CRLF, split chunks, comments and multi-line data', () => {
+  const parser = new SseParser();
+  const whole = ': keep-alive\r\nevent: message\r\ndata: {"a":\r\ndata: 1}\r\n\r\ndata: {"b":2}\r\n\r\n';
+  const seen = [];
+  for (const ch of whole) seen.push(...parser.push(ch)); // one character at a time
+  seen.push(...parser.end());
+  assert.deepEqual(seen, [{ a: 1 }, { b: 2 }]);
 });
 
-test('help text names both remotes and that no secrets are needed', () => {
+test('help text names both remotes, the framing, and that no secrets are needed', () => {
   const text = helpText();
   assert.match(text, /phoenix-collective.app\/api\/mcp/);
   assert.match(text, /sa-ecosystem-node-dashboard.vercel.app\/api\/mcp/);
   assert.match(text, /No sign-in, API key, or environment variable/);
+  assert.match(text, /one JSON object followed by a newline/);
   assert.doesNotMatch(text, /phoenix-mcp-smoke/);
 });
 
-function listen(handler) {
-  return new Promise((resolve) => {
-    const server = createServer(handler);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      resolve({ server, url: `http://127.0.0.1:${port}/mcp` });
-    });
+// Fix 1: newline-delimited JSON on stdout; byte-accurate input framing ---------------------
+
+test('encodeStdio is newline-delimited JSON with no Content-Length', () => {
+  const message = { jsonrpc: '2.0', id: 1, result: { text: 'café ☕ 😀' } };
+  assert.equal(encodeStdio(message), `${JSON.stringify(message)}\n`);
+  assert.doesNotMatch(encodeStdio(message), /Content-Length/i);
+  assert.equal(encodeStdio(message).split('\n').length, 2);
+});
+
+test('extractMessages reads Content-Length frames by bytes (é round-trips)', () => {
+  const first = { jsonrpc: '2.0', id: 1, method: 'x', params: { s: 'é' } };
+  const body = JSON.stringify(first);
+  assert.ok(Buffer.byteLength(body) > body.length);
+  const frame = Buffer.from(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`, 'utf8');
+  const { messages, rest, errors } = extractMessages(frame);
+  assert.deepEqual(messages, [first]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(errors, []);
+});
+
+test('extractMessages reads newline JSON with é and mixed framings', () => {
+  const a = { jsonrpc: '2.0', id: 1, method: 'a', params: { s: 'é' } };
+  const b = { jsonrpc: '2.0', id: 2, method: 'b', params: { s: '😀' } };
+  const c = { jsonrpc: '2.0', id: 3, method: 'c' };
+  const bodyB = JSON.stringify(b);
+  const input = Buffer.from(
+    `${JSON.stringify(a)}\n`
+    + `Content-Length: ${Buffer.byteLength(bodyB)}\r\n\r\n${bodyB}`
+    + `${JSON.stringify(c)}\r\n`,
+  );
+  const { messages, rest } = extractMessages(input);
+  assert.deepEqual(messages, [a, b, c]);
+  assert.equal(rest.length, 0);
+});
+
+test('extractMessages is stable when bytes arrive one at a time', () => {
+  const a = { jsonrpc: '2.0', id: 1, method: 'a', params: { s: 'éé' } };
+  const bodyB = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'b', params: { s: 'ü' } });
+  const bytes = Buffer.from(`${JSON.stringify(a)}\nContent-Length: ${Buffer.byteLength(bodyB)}\r\n\r\n${bodyB}`);
+  let buffer = Buffer.alloc(0);
+  const seen = [];
+  for (const byte of bytes) {
+    buffer = Buffer.concat([buffer, Buffer.from([byte])]);
+    const extracted = extractMessages(buffer);
+    buffer = extracted.rest;
+    seen.push(...extracted.messages);
+  }
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].params.s, 'éé');
+  assert.equal(seen[1].params.s, 'ü');
+});
+
+test('extractMessages skips bad lines and reports them', () => {
+  const { messages, errors } = extractMessages('{"jsonrpc":"2.0","id":1,"method":"ok"}\nnot json\n{broken\n');
+  assert.equal(messages.length, 1);
+  assert.equal(errors.length, 2);
+  assert.deepEqual(flushRest(''), []);
+});
+
+test('runBridge: both input framings round-trip é and stdout is parseable newline JSON', async () => {
+  const seen = [];
+  const { close, url } = await listen(async (req, res) => {
+    const body = await readJson(req);
+    seen.push(body);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.end(sse({ jsonrpc: '2.0', id: body.id, result: { echo: body.params.s } }));
   });
-}
+  try {
+    const framed = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'echo', params: { s: 'é' } });
+    const lined = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'echo', params: { s: 'é' } });
+    const stdin = Readable.from([
+      Buffer.from(`Content-Length: ${Buffer.byteLength(framed)}\r\n\r\n${framed}`),
+      Buffer.from(`${lined}\n`),
+    ]);
+    const stdout = new PassThrough();
+    let out = '';
+    stdout.on('data', (chunk) => { out += chunk.toString('utf8'); });
+    await runBridge({ stdin, stdout, stderr: new PassThrough(), argv: ['--url', url] });
+    const messages = parseNdjson(out);
+    assert.deepEqual(messages.map((m) => m.result.echo).sort(), ['é', 'é']);
+    assert.deepEqual(seen.map((m) => m.params.s), ['é', 'é']);
+  } finally {
+    close();
+  }
+});
+
+// postMessage ----------------------------------------------------------------------------
 
 test('postMessage parses SSE, records Mcp-Session-Id, and sends it on the next call', async () => {
   const seen = [];
-  const { server, url } = await listen((req, res) => {
-    const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
-    req.on('end', () => {
-      seen.push({
-        ua: req.headers['user-agent'],
-        session: req.headers['mcp-session-id'] || null,
-        accept: req.headers.accept,
-        body: JSON.parse(Buffer.concat(chunks).toString()),
-      });
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Mcp-Session-Id': 'sess-1',
-      });
-      res.end('event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"tools":[]}}\n\n');
+  const { close, url } = await listen(async (req, res) => {
+    seen.push({
+      ua: req.headers['user-agent'],
+      session: req.headers['mcp-session-id'] || null,
+      accept: req.headers.accept,
+      body: await readJson(req),
     });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Mcp-Session-Id': 'sess-1' });
+    res.end(sse({ jsonrpc: '2.0', id: 1, result: { tools: [] } }));
   });
   try {
     const first = await postMessage({
@@ -121,13 +193,13 @@ test('postMessage parses SSE, records Mcp-Session-Id, and sends it on the next c
     assert.match(seen[0].accept, /text\/event-stream/);
     assert.match(seen[0].accept, /application\/json/);
   } finally {
-    server.close();
+    close();
   }
 });
 
 test('postMessage parses a JSON body and surfaces a clean remote error', async () => {
   let n = 0;
-  const { server, url } = await listen((req, res) => {
+  const { close, url } = await listen((req, res) => {
     n += 1;
     if (n === 1) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -138,80 +210,60 @@ test('postMessage parses a JSON body and surfaces a clean remote error', async (
     res.end('temporary issue');
   });
   try {
-    const ok = await postMessage({
-      url,
-      message: { jsonrpc: '2.0', id: 1, method: 'ping' },
-    });
+    const ok = await postMessage({ url, message: { jsonrpc: '2.0', id: 1, method: 'ping' } });
     assert.equal(ok.ok, true);
     assert.equal(ok.messages[0].result.ok, true);
-    const fail = await postMessage({
-      url,
-      message: { jsonrpc: '2.0', id: 2, method: 'ping' },
-    });
+    const fail = await postMessage({ url, message: { jsonrpc: '2.0', id: 2, method: 'ping' } });
     assert.equal(fail.ok, false);
     assert.equal(fail.status, 503);
     assert.match(fail.error, /503/);
     assert.match(fail.error, /temporary issue/);
   } finally {
-    server.close();
+    close();
   }
 });
 
-test('runBridge proxies a request over stdio and writes a JSON-RPC error on a failed POST', async () => {
-  const { server, url } = await listen((req, res) => {
+test('runBridge proxies a request and writes a JSON-RPC error when the remote is unreachable', async () => {
+  const { close, url } = await listen((req, res) => {
     if (req.method === 'DELETE') {
       res.writeHead(200);
       res.end();
       return;
     }
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Mcp-Session-Id': 'abc',
-    });
-    res.end('event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26"}}\n\n');
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Mcp-Session-Id': 'abc' });
+    res.end(sse({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-03-26' } }));
   });
   const stdin = Readable.from([encodeStdio({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })]);
   const stdout = new PassThrough();
-  const stderr = new PassThrough();
   let out = '';
-  stdout.on('data', (chunk) => {
-    out += chunk.toString();
-  });
+  stdout.on('data', (chunk) => { out += chunk.toString(); });
   try {
     const code = await runBridge({
-      stdin,
-      stdout,
-      stderr,
-      argv: ['--url', url, '--user-agent', 'test-agent/1'],
+      stdin, stdout, stderr: new PassThrough(), argv: ['--url', url, '--user-agent', 'test-agent/1'],
     });
     assert.equal(code, 0);
-    const { messages } = extractMessages(out);
+    const messages = parseNdjson(out);
     assert.equal(messages.length, 1);
     assert.equal(messages[0].result.protocolVersion, '2025-03-26');
   } finally {
-    server.close();
+    close();
   }
 
-  const down = Readable.from([encodeStdio({ jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} })]);
   const downOut = new PassThrough();
   const downErr = new PassThrough();
   let errText = '';
   let downText = '';
-  downErr.on('data', (chunk) => {
-    errText += chunk.toString();
-  });
-  downOut.on('data', (chunk) => {
-    downText += chunk.toString();
-  });
+  downErr.on('data', (chunk) => { errText += chunk.toString(); });
+  downOut.on('data', (chunk) => { downText += chunk.toString(); });
   const code = await runBridge({
-    stdin: down,
+    stdin: Readable.from([encodeStdio({ jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} })]),
     stdout: downOut,
     stderr: downErr,
     argv: ['--url', 'http://127.0.0.1:1/mcp'],
   });
   assert.equal(code, 0);
   assert.match(errText, /^phoenix-collective-mcp: Failed to reach /);
-  const { messages } = extractMessages(downText);
+  const messages = parseNdjson(downText);
   assert.equal(messages[0].id, 9);
   assert.equal(messages[0].error.code, -32000);
 });

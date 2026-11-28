@@ -99,6 +99,15 @@ Until the package is on npm, run the script from a clone:
 
 The default User-Agent is `phoenix-collective-mcp-npx/<version>`, so hosted telemetry can tell npx installs apart from other clients.
 
+Each stdin and stdout message is one JSON object followed by a newline. Logs go to stderr only. (Input framed with `Content-Length` is still accepted, counted in bytes.)
+
+`--url <url>` points the bridge at a different Streamable HTTP endpoint. It is restricted so a config file cannot aim the bridge at an internal service:
+
+- `https` is allowed for public hosts. `http` is allowed only for `localhost`, `::1` and `127.0.0.0/8`.
+- URLs with credentials (`user:pass@`) and any scheme other than `http` or `https` are refused.
+- IP literals in link-local (`169.254.0.0/16`, `fe80::/10`), private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), CGNAT (`100.64.0.0/10`) and unspecified (`0.0.0.0`) ranges are refused, as are `metadata.google.internal` and internal-only names (`.local`, `.internal`, single-label names).
+- Host names are checked by name and are not resolved, and redirects are not followed.
+
 ### ChatGPT (custom connector by URL)
 
 Do not turn on Developer mode. On ChatGPT on the web, open **Plugins**, select the plus button, then **Add custom MCP server**. Enter a name. Under Connection, enter `https://phoenix-collective.app/api/mcp`. Set authentication to **No authentication**. Acknowledge the risk warning, then select **Create as a plugin**. Install the plugin before using it. In a chat, type `@` and select it.
