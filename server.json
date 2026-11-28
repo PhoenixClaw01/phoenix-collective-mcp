@@ -10,5 +10,30 @@
       "type": "streamable-http",
       "url": "https://phoenix-collective.app/api/mcp"
     }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "phoenix-collective-mcp",
+      "version": "0.1.2",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--server",
+          "description": "Remote to use. Omit for Phoenix Collective. Pass sa for the Star Atlas ecosystem node.",
+          "isRequired": false,
+          "default": "collective",
+          "choices": [
+            "collective",
+            "sa"
+          ]
+        }
+      ]
+    }
   ]
 }
