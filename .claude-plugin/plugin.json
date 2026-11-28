@@ -1,0 +1,15 @@
+{
+  "name": "phoenix-collective",
+  "displayName": "Phoenix Collective",
+  "version": "0.1.2",
+  "description": "Read-only Phoenix Collective MCP: rural Canada internet help, province rebate status, sourced comparisons, local offers, services, and a jobs board. No sign-in or API key. No writes, orders, or payments.",
+  "author": {
+    "name": "PhoenixClaw01",
+    "url": "https://github.com/PhoenixClaw01"
+  },
+  "homepage": "https://phoenix-collective.app/connect",
+  "repository": "https://github.com/PhoenixClaw01/phoenix-collective-mcp",
+  "license": "Apache-2.0",
+  "privacyPolicyUrl": "https://phoenix-collective.app/privacy",
+  "keywords": ["phoenix-collective", "canada", "rural-internet", "rebates", "mcp"]
+}

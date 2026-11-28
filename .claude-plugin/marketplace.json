@@ -1,0 +1,26 @@
+{
+  "name": "phoenix-collective-plugins",
+  "description": "Free, read-only MCP plugins from Phoenix Collective. No sign-in, no API keys, no writes.",
+  "owner": {
+    "name": "Phoenix Collective",
+    "url": "https://phoenix-collective.app"
+  },
+  "plugins": [
+    {
+      "name": "phoenix-collective",
+      "source": "./",
+      "description": "Read-only MCP for rural Canada internet help: satellite rebate status by province, sourced plan comparisons, a Nova Scotia town lookup, local offers, and a reviewed jobs board. 17 tools, no sign-in or API key.",
+      "homepage": "https://phoenix-collective.app/connect"
+    },
+    {
+      "name": "sa-ecosystem-node",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/PhoenixClaw01/sa-ecosystem-node.git",
+        "sha": "b9cb297386438463fccdef1f8b74edae6674ec73"
+      },
+      "description": "Read-only Star Atlas ecosystem MCP: 24 tools for fleets, star systems, DAO treasury and proposals, and signed community hub records. No sign-in, API key, or wallet; never signs or writes to a chain.",
+      "homepage": "https://github.com/PhoenixClaw01/sa-ecosystem-node"
+    }
+  ]
+}
