@@ -1,0 +1,12 @@
+{
+  "name": "phoenix-collective",
+  "version": "0.1.2",
+  "description": "Read-only Phoenix Collective MCP: rural Canada internet help, rebates, sourced comparisons, local offers, services, and a jobs board. No sign-in or API key.",
+  "mcpServers": {
+    "phoenix-collective": {
+      "type": "http",
+      "url": "https://phoenix-collective.app/api/mcp"
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}
