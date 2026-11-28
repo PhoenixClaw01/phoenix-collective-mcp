@@ -12,7 +12,7 @@ import {
 const BIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'phoenix-collective-mcp.js');
 
 /** A small stateful mock MCP server that records every request. */
-function mockServer({ onPost, protocolVersion = '2025-06-18' } = {}) {
+function mockServer({ onPost, onInitialize, protocolVersion = '2025-06-18' } = {}) {
   const requests = [];
   const sessions = new Set();
   let counter = 0;
@@ -34,6 +34,10 @@ function mockServer({ onPost, protocolVersion = '2025-06-18' } = {}) {
       return;
     }
     if (body.method === 'initialize') {
+      if (onInitialize) {
+        const skip = await onInitialize(req, res, record);
+        if (skip) return;
+      }
       counter += 1;
       const id = `S${counter}`;
       sessions.add(id);
@@ -243,7 +247,6 @@ test('fix 5: validateUrl allows https public hosts and http loopback only', () =
     'http://127.0.0.1:8080/mcp',
     'http://127.5.6.7/mcp',
     'http://[::1]:8080/mcp',
-    'https://localhost/mcp',
   ]) {
     assert.equal(typeof validateUrl(ok), 'string', ok);
     assert.equal(parseArgs(['--url', ok]).url, new URL(ok).toString());
@@ -678,4 +681,144 @@ test('fix 8: no reply is written for a failed notification', async () => {
   } finally {
     close();
   }
+});
+
+// Re-review of 5a228fee ----------------------------------------------------------
+
+test('rereview 1: a request arriving during 404 renewal waits and is sent on S2, not lost', async () => {
+  let releaseRenewal;
+  const renewalHeld = new Promise((resolve) => { releaseRenewal = resolve; });
+  let initializeCount = 0;
+  let secondInitializeArrived;
+  const secondInitializeSeen = new Promise((resolve) => { secondInitializeArrived = resolve; });
+  const mock = await mockServer({
+    onInitialize: async () => {
+      initializeCount += 1;
+      if (initializeCount === 2) {
+        secondInitializeArrived();
+        await renewalHeld; // hold the silent re-initialize so ping arrives mid-renewal
+      }
+    },
+  });
+  try {
+    const bridge = startBridge({ argv: ['--url', mock.url] });
+    bridge.send(INIT);
+    bridge.send(INITIALIZED);
+    await waitFor(() => bridge.messages.length >= 1, 5000, 'initialize result');
+    mock.dead.add('S1');
+    bridge.send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    await secondInitializeSeen;
+    // Renewal is in flight (second initialize held). A ping must not go out with no session.
+    bridge.send({ jsonrpc: '2.0', id: 3, method: 'ping' });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const mid = mock.requests.filter((r) => r.body?.method === 'ping');
+    assert.equal(mid.length, 0, `ping escaped mid-renewal: ${JSON.stringify(mid)}`);
+    releaseRenewal();
+    await waitFor(() => bridge.messages.some((m) => m.id === 3 && m.result), 5000, 'ping result');
+    await waitFor(() => bridge.messages.some((m) => m.id === 2 && m.result), 5000, 'retried tools/list');
+    bridge.end();
+    await bridge.done;
+
+    const pings = mock.requests.filter((r) => r.body?.method === 'ping');
+    assert.equal(pings.length, 1, JSON.stringify(pings));
+    assert.equal(pings[0].session, 'S2');
+    assert.equal(pings[0].protocol, '2025-06-18');
+    const pingReply = bridge.messages.find((m) => m.id === 3);
+    assert.equal(pingReply.result.ok, true);
+    const retried = mock.requests.filter((r) => r.body?.method === 'tools/list');
+    assert.equal(retried.at(-1).session, 'S2');
+    assert.equal(bridge.messages.filter((m) => m.id === 1).length, 1, 'silent re-initialize is not written to stdout');
+  } finally {
+    mock.close();
+  }
+});
+
+test('rereview 2: ping then a client response in one chunk keep stdin order', async () => {
+  const mock = await mockServer();
+  const order = [];
+  const fetchImpl = (input, init) => {
+    if (init?.method === 'POST' && init.body) {
+      const body = JSON.parse(init.body);
+      order.push(body.method ?? `result:${body.id}`);
+    }
+    return fetch(input, init);
+  };
+  try {
+    const bridge = startBridge({ argv: ['--url', mock.url], fetchImpl });
+    bridge.send(INIT);
+    bridge.send(INITIALIZED);
+    await waitFor(() => bridge.messages.length >= 1, 5000, 'initialize result');
+    // One write, two messages: a request then a client response. The response must not jump the ping.
+    bridge.stdin.write([
+      JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }),
+      JSON.stringify({ jsonrpc: '2.0', id: 'srv-1', result: { role: 'assistant' } }),
+    ].join('\n') + '\n');
+    await waitFor(() => bridge.messages.some((m) => m.id === 2), 5000, 'ping reply');
+    bridge.end();
+    await bridge.done;
+    const pingAt = order.indexOf('ping');
+    const responseAt = order.indexOf('result:srv-1');
+    assert.ok(pingAt !== -1 && responseAt !== -1, `order=${JSON.stringify(order)}`);
+    assert.ok(pingAt < responseAt, `response jumped ping: ${JSON.stringify(order)}`);
+    const pingReq = mock.requests.find((r) => r.body?.method === 'ping');
+    const replyReq = mock.requests.find((r) => r.body?.id === 'srv-1' && r.body.result);
+    assert.equal(pingReq.session, 'S1');
+    assert.equal(replyReq.session, 'S1');
+  } finally {
+    mock.close();
+  }
+});
+
+test('rereview 3: IPv4-compatible ::/96 addresses are not classed as public', () => {
+  for (const url of [
+    'https://[::10.0.0.1]/mcp',
+    'https://[::c0a8:1]/mcp',
+    'https://[::a00:1]/mcp',
+    'https://[::c0a8:1]/',
+    'http://[::10.0.0.1]/mcp',
+    'https://[::ffff:10.0.0.1]/mcp',
+  ]) {
+    assert.throws(() => validateUrl(url), /Refused --url/, url);
+  }
+  // A public IPv4-compatible address is still public (and allowed on https only).
+  assert.equal(typeof validateUrl('https://[::808:808]/mcp'), 'string');
+  assert.throws(() => validateUrl('http://[::808:808]/mcp'), /http is only allowed/);
+  // ::1 stays loopback (http only), not "0.0.0.1".
+  assert.equal(typeof validateUrl('http://[::1]/mcp'), 'string');
+  assert.throws(() => validateUrl('https://[::1]/mcp'), /https is only allowed for public hosts/);
+});
+
+test('rereview 4: loopback is refused on https and allowed only on http, including odd spellings', () => {
+  const loopbackHttps = [
+    'https://localhost/mcp',
+    'https://LOCALHOST/mcp',
+    'https://127.0.0.1/mcp',
+    'https://127.1/mcp',
+    'https://127.0.1/mcp',
+    'https://0177.0.0.1/mcp',
+    'https://0x7f.0.0.1/mcp',
+    'https://2130706433/mcp',
+    'https://[::1]/mcp',
+    'https://[::ffff:127.0.0.1]/mcp',
+    'https://[::ffff:7f00:1]/mcp',
+    'https://[::7f00:1]/mcp',
+  ];
+  for (const url of loopbackHttps) {
+    assert.throws(() => validateUrl(url), /https is only allowed for public hosts/, url);
+    assert.throws(() => parseArgs(['--url', url]), /https is only allowed for public hosts/, url);
+  }
+  for (const url of [
+    'http://localhost/mcp',
+    'http://127.0.0.1/mcp',
+    'http://127.1/mcp',
+    'http://0177.0.0.1/mcp',
+    'http://[::1]/mcp',
+    'http://[::ffff:127.0.0.1]/mcp',
+    'http://[::7f00:1]/mcp',
+  ]) {
+    assert.equal(typeof validateUrl(url), 'string', url);
+  }
+  // Help and README already say https is for public hosts only; keep that wording honest.
+  assert.match(helpText(), /https to a public/);
+  assert.match(helpText(), /http is allowed only for localhost, ::1 and/);
 });

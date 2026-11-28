@@ -159,6 +159,8 @@ function classifyIPv6(b) {
   const allZero = (from, to) => b.slice(from, to).every((x) => x === 0);
   if (allZero(0, 15) && b[15] === 1) return 'loopback';
   if (allZero(0, 16)) return 'unspecified address (::)';
+  // Deprecated IPv4-compatible ::/96 (e.g. ::10.0.0.1, ::c0a8:1). After :: and ::1, so those stay distinct.
+  if (allZero(0, 12)) return classifyIPv4(b.slice(12));
   if (allZero(0, 10) && b[10] === 0xff && b[11] === 0xff) return classifyIPv4(b.slice(12)); // ::ffff:a.b.c.d
   if (b[0] === 0 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && allZero(4, 12)) {
     return classifyIPv4(b.slice(12)); // 64:ff9b::/96
@@ -212,7 +214,12 @@ export function validateUrl(value) {
     throw new Error('Refused --url: credentials in the URL are not allowed.');
   }
   const kind = classifyHost(url.hostname);
-  if (kind === 'loopback') return url.toString();
+  if (kind === 'loopback') {
+    if (url.protocol !== 'http:') {
+      throw new Error('Refused --url: https is only allowed for public hosts. Use http for localhost, ::1 and 127.0.0.0/8.');
+    }
+    return url.toString();
+  }
   if (kind !== 'public') {
     throw new Error(`Refused --url: ${url.hostname} is a ${kind}. Only public hosts (or localhost over http) are allowed.`);
   }
@@ -630,7 +637,13 @@ export async function runBridge({
   let protocolVersion = null;
   let initMessage = null;
   let initializedMessage = null;
-  let lifecycle = Promise.resolve();
+  // Handshake and session-renewal gates. Non-response messages wait on these;
+  // when both are idle, handle() is called synchronously so fetch starts
+  // before the first await and stdin order is preserved inside one chunk.
+  let lifecycleOpen = Promise.resolve();
+  let lifecycleDone = true;
+  let sessionPending = false;
+  let sessionGate = Promise.resolve();
   let shuttingDown = false;
   const pending = new Set();
 
@@ -680,31 +693,40 @@ export async function runBridge({
   const renewals = new Map();
   const renew = (stale) => {
     if (renewals.has(stale)) return renewals.get(stale);
+    sessionPending = true;
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    sessionGate = gate;
     const run = (async () => {
-      if (sessionId === stale) sessionId = null;
-      if (!initMessage) return false;
-      log('Remote no longer knows the session (404); starting a new one.');
-      const init = await postMessage({
-        url,
-        message: initMessage,
-        sessionId: null,
-        userAgent,
-        fetchImpl,
-        timeoutMs,
-        signal: inflight.signal,
-        expectId: initMessage.id,
-        onMessage: (value) => captureVersion(initMessage, value),
-      });
-      if (!init.ok || !init.sawResponse || init.messages.some((m) => isResponse(m) && m.error)) {
-        log(`Could not start a new session: ${init.error || 'initialize failed'}`);
-        return false;
+      try {
+        if (sessionId === stale) sessionId = null;
+        if (!initMessage) return false;
+        log('Remote no longer knows the session (404); starting a new one.');
+        const init = await postMessage({
+          url,
+          message: initMessage,
+          sessionId: null,
+          userAgent,
+          fetchImpl,
+          timeoutMs,
+          signal: inflight.signal,
+          expectId: initMessage.id,
+          onMessage: (value) => captureVersion(initMessage, value),
+        });
+        if (!init.ok || !init.sawResponse || init.messages.some((m) => isResponse(m) && m.error)) {
+          log(`Could not start a new session: ${init.error || 'initialize failed'}`);
+          return false;
+        }
+        sessionId = init.sessionId;
+        if (initializedMessage) {
+          const note = await post(initializedMessage);
+          if (!note.ok) log(`Could not replay notifications/initialized: ${note.error}`);
+        }
+        return true;
+      } finally {
+        sessionPending = false;
+        release();
       }
-      sessionId = init.sessionId;
-      if (initializedMessage) {
-        const note = await post(initializedMessage);
-        if (!note.ok) log(`Could not replay notifications/initialized: ${note.error}`);
-      }
-      return true;
     })();
     renewals.set(stale, run);
     return run;
@@ -782,19 +804,32 @@ export async function runBridge({
       return;
     }
 
-    // Replies to server requests go out at once, ahead of everything else.
+    // Replies to server requests skip the wait so they can go out during an
+    // open stream. When the handshake is done and no renewal is in flight,
+    // handle() runs now, so fetch starts before the first await and a later
+    // message in the same chunk cannot jump the queue.
     const response = isResponse(message);
-    const after = lifecycle;
     const isLifecycle = message.method === 'initialize' || message.method === 'notifications/initialized';
-    const task = (async () => {
-      if (!response) await after;
-      try {
-        await handle(message);
-      } catch (error) {
-        fail(message, error?.message || String(error));
-      }
-    })();
-    if (isLifecycle) lifecycle = task;
+    const run = () => handle(message).catch((error) => {
+      fail(message, error?.message || String(error));
+    });
+    let task;
+    if (!response && (!lifecycleDone || sessionPending)) {
+      task = (async () => {
+        await lifecycleOpen;
+        while (sessionPending) await sessionGate;
+        return run();
+      })();
+    } else {
+      task = run();
+    }
+    if (isLifecycle) {
+      lifecycleDone = false;
+      lifecycleOpen = task;
+      task.finally(() => {
+        if (lifecycleOpen === task) lifecycleDone = true;
+      });
+    }
     pending.add(task);
     task.finally(() => pending.delete(task));
   };
