@@ -9,7 +9,7 @@ Install files for the **Phoenix Collective MCP**: a public, read-only [Model Con
 - **Auth:** none. No account, no API key, no sign-in.
 - **Writes:** none. It does not place orders, take payments, or change anything. All tools carry `readOnlyHint: true`.
 
-This repository holds install and discovery files only. It contains no server code. Phoenix Collective is independent and claims no affiliation with the providers or programs named in its answers.
+This repository holds install and discovery files, plus a small stdio-to-HTTP bridge so clients that only speak stdio can reach the hosted server. It contains no server business logic. Phoenix Collective is independent and claims no affiliation with the providers or programs named in its answers.
 
 ## Install
 
@@ -52,6 +52,61 @@ Anthropic's custom-connector guide gives these paths:
 A second current help article describes the same control as Customize, then Connectors, then **Add**, then **Custom**, then **Web**. Remote connectors are reached from Anthropic's cloud, so the URL has to be public HTTPS on port 443.
 
 Sources: [Get started with custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) and [Use connectors to extend Claude's capabilities](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities).
+
+
+### npm / Claude Desktop (stdio)
+
+A tiny, zero-dependency Node package in this repository speaks MCP over stdio and forwards each message to the hosted Streamable HTTP endpoint. No API key, sign-in, or environment variable is needed.
+
+The package name `phoenix-collective-mcp` is reserved in this repo and is **not on npm yet**. After it is published, Claude Desktop and any other stdio client can use:
+
+```json
+{
+  "mcpServers": {
+    "phoenix-collective": {
+      "command": "npx",
+      "args": ["-y", "phoenix-collective-mcp"]
+    }
+  }
+}
+```
+
+For the read-only Star Atlas ecosystem node, pass `--server sa`:
+
+```json
+{
+  "mcpServers": {
+    "sa-ecosystem-node": {
+      "command": "npx",
+      "args": ["-y", "phoenix-collective-mcp", "--server", "sa"]
+    }
+  }
+}
+```
+
+Until the package is on npm, run the script from a clone:
+
+```json
+{
+  "mcpServers": {
+    "phoenix-collective": {
+      "command": "node",
+      "args": ["/absolute/path/to/phoenix-collective-mcp/bin/phoenix-collective-mcp.js"]
+    }
+  }
+}
+```
+
+The default User-Agent is `phoenix-collective-mcp-npx/<version>`, so hosted telemetry can tell npx installs apart from other clients.
+
+Each stdin and stdout message is one JSON object followed by a newline. Logs go to stderr only. (Input framed with `Content-Length` is still accepted, counted in bytes.)
+
+`--url <url>` points the bridge at a different Streamable HTTP endpoint. It is restricted so a config file cannot aim the bridge at an internal service:
+
+- `https` is allowed for public hosts. `http` is allowed only for `localhost`, `::1` and `127.0.0.0/8`.
+- URLs with credentials (`user:pass@`) and any scheme other than `http` or `https` are refused.
+- IP literals in link-local (`169.254.0.0/16`, `fe80::/10`), private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), CGNAT (`100.64.0.0/10`) and unspecified (`0.0.0.0`) ranges are refused, as are `metadata.google.internal` and internal-only names (`.local`, `.internal`, single-label names).
+- Host names are checked by name and are not resolved, and redirects are not followed.
 
 ### ChatGPT (custom connector by URL)
 
@@ -110,7 +165,8 @@ Suggested order for an internet question: `rebate_check`, then `compare_internet
 
 | File | Purpose |
 | --- | --- |
-| `server.json` | Mirrors the Official MCP Registry entry |
+| `server.json` | Mirrors the Official MCP Registry entry. The `packages` field is prepared for a later Registry publish; the npm package itself is not published yet. |
+| `bin/`, `src/` | Zero-dependency stdio-to-HTTP bridge (`npx -y phoenix-collective-mcp`) |
 | `gemini-extension.json`, `GEMINI.md` | Gemini CLI extension |
 | `.mcp.json` | Generic MCP client config |
 | `.grok-plugin/plugin.json` | Grok plugin manifest |

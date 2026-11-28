@@ -1,0 +1,40 @@
+{
+  "name": "phoenix-collective-mcp",
+  "version": "0.1.2",
+  "description": "Stdio-to-Streamable-HTTP bridge for the public, read-only Phoenix Collective MCP. No sign-in, no API key, no secrets.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "phoenix-collective-mcp": "bin/phoenix-collective-mcp.js"
+  },
+  "main": "src/bridge.js",
+  "exports": {
+    ".": "./src/bridge.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PhoenixClaw01/phoenix-collective-mcp.git"
+  },
+  "homepage": "https://phoenix-collective.app/connect",
+  "bugs": {
+    "url": "https://github.com/PhoenixClaw01/phoenix-collective-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "phoenix-collective",
+    "stdio",
+    "streamable-http"
+  ]
+}
