@@ -176,6 +176,14 @@ Live from `tools/list` on 2026-12-26 (server version 0.1.9, 25 tools; all read-o
 
 Suggested order for an internet question: `rebate_check`, then `compare_internet`, then `starlink_offer`. For a POS question: `pos_cost_compare`, then `pos_switching_verdict`.
 
+## Integrations & Starters
+
+The same published facts are also available as CORS-open GET JSON. Parameter names match the live [OpenAPI 3.1.0 spec](https://phoenix-collective.app/api/openapi.json).
+
+- **n8n community node:** [`integrations/n8n-nodes-phoenix-connectivity/`](integrations/n8n-nodes-phoenix-connectivity/) — Check Canadian Rural Internet Rebates (`GET /api/v1/rebate-check`), Compare Rural Canadian Internet (`GET /api/v1/compare-internet`), and Compare Restaurant / Retail POS Switching (`GET /api/v1/pos-compare`). Optional `ref` attribution on every operation.
+- **Bookkeeper POS Audit template:** [`integrations/n8n-nodes-phoenix-connectivity/workflows/bookkeeper-pos-audit-workflow.json`](integrations/n8n-nodes-phoenix-connectivity/workflows/bookkeeper-pos-audit-workflow.json) — Manual or Webhook Trigger → Phoenix Connectivity `pos-compare` → formatted summary.
+- **Copy-paste starters:** [`examples/`](examples/) — Vercel AI SDK MCP client, LangChain JSON tool wrappers, and curl one-liners.
+
 ## Files
 
 | File | Purpose |
@@ -188,6 +196,8 @@ Suggested order for an internet question: `rebate_check`, then `compare_internet
 | `.grok-plugin/plugin.json` | Grok plugin manifest |
 | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | Claude Code plugin and self-hosted marketplace |
 | `PLUG-IN.md`, `llms.txt` | Machine-readable pointers |
+| `integrations/n8n-nodes-phoenix-connectivity/` | n8n community node and Bookkeeper POS Audit workflow |
+| `examples/` | Vercel AI SDK, LangChain, and curl starters |
 
 ## License
 
