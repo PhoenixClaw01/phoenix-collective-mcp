@@ -1,0 +1,98 @@
+{
+  "name": "Bookkeeper POS Audit",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "7c2a1d10-4b8e-4f21-9a11-0b1c2d3e4f50",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bookkeeper-pos-audit",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "7c2a1d10-4b8e-4f21-9a11-0b1c2d3e4f51",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 220],
+      "webhookId": "bookkeeper-pos-audit"
+    },
+    {
+      "parameters": {
+        "operation": "posCompare",
+        "volume": "40000",
+        "ticket": "15",
+        "country": "CA",
+        "currency": "",
+        "current_provider": "Square",
+        "current_monthly_software": "180",
+        "current_effective_rate_pct": "3.2",
+        "ref": "n8n-bookkeeper"
+      },
+      "id": "7c2a1d10-4b8e-4f21-9a11-0b1c2d3e4f52",
+      "name": "Phoenix Connectivity",
+      "type": "n8n-nodes-phoenix-connectivity.phoenixConnectivity",
+      "typeVersion": 1,
+      "position": [280, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst rankings = Array.isArray(data.rankings) ? data.rankings : [];\nconst lowest = data.lowest_3yr_cost || data.top_alternative || null;\nconst verdict = data.verdict || data.honest_verdict || null;\nconst lines = [\n  'POS audit summary',\n  `Country: ${data.country || 'n/a'} (${data.currency || 'n/a'})`,\n  `Tool: ${data.tool || 'pos-compare'}`,\n  verdict ? `Verdict: ${verdict}` : 'Verdict: not returned (pass current_monthly_software and current_effective_rate_pct for a stay / negotiate / switch verdict)',\n  data.reason ? `Reason: ${data.reason}` : null,\n  lowest ? `Lowest / top alternative: ${lowest.name || lowest.vendor} (${lowest.total_3yr_label || lowest.total_3yr || ''})` : null,\n  data.payback_label ? `Payback: ${data.payback_label}` : null,\n  data.net_3yr_delta_label ? `Net 3-year delta: ${data.net_3yr_delta_label}` : null,\n  data.decision_receipt_url ? `Receipt: ${data.decision_receipt_url}` : null,\n  '',\n  'Rankings:',\n  ...rankings.map((row) => `${row.rank}. ${row.name}: ${row.total_3yr_label || row.total_3yr}`),\n].filter(Boolean);\n\nreturn [{\n  json: {\n    summary: lines.join('\\n'),\n    verdict,\n    country: data.country,\n    currency: data.currency,\n    inputs: data.inputs,\n    lowest_3yr_cost: data.lowest_3yr_cost || null,\n    top_alternative: data.top_alternative || null,\n    payback_label: data.payback_label || null,\n    net_3yr_delta_label: data.net_3yr_delta_label || null,\n    rankings: rankings.map((row) => ({\n      rank: row.rank,\n      vendor: row.vendor,\n      name: row.name,\n      total_3yr: row.total_3yr,\n      total_3yr_label: row.total_3yr_label,\n    })),\n    decision_receipt_url: data.decision_receipt_url || null,\n    affiliate_disclosure: data.affiliate_disclosure || null,\n  },\n}];"
+      },
+      "id": "7c2a1d10-4b8e-4f21-9a11-0b1c2d3e4f53",
+      "name": "Format Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [540, 100]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Phoenix Connectivity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Phoenix Connectivity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phoenix Connectivity": {
+      "main": [
+        [
+          {
+            "node": "Format Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

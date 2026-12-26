@@ -1,0 +1,51 @@
+{
+  "name": "n8n-nodes-phoenix-connectivity",
+  "version": "0.1.0",
+  "description": "n8n community node for the public Phoenix Collective JSON API: Canadian rural internet rebates, sourced ISP comparison, and POS switching.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "phoenix-collective",
+    "canada",
+    "starlink",
+    "pos"
+  ],
+  "author": {
+    "name": "PhoenixClaw01",
+    "email": "258962752+PhoenixClaw01@users.noreply.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PhoenixClaw01/phoenix-collective-mcp.git",
+    "directory": "integrations/n8n-nodes-phoenix-connectivity"
+  },
+  "homepage": "https://phoenix-collective.app/connect",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ./scripts/copy-assets.js",
+    "prepublishOnly": "npm run build"
+  },
+  "files": [
+    "dist",
+    "query.js",
+    "workflows",
+    "README.md"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "dist/nodes/PhoenixConnectivity/PhoenixConnectivity.node.js"
+    ],
+    "credentials": []
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "devDependencies": {
+    "n8n-workflow": "*",
+    "typescript": "5.9.3"
+  }
+}
