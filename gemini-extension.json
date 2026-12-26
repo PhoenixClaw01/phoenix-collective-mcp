@@ -1,7 +1,7 @@
 {
   "name": "phoenix-collective",
-  "version": "0.1.2",
-  "description": "Read-only Phoenix Collective MCP: rural Canada internet help, rebates, sourced comparisons, local offers, services, and a jobs board. No sign-in or API key.",
+  "version": "0.1.8",
+  "description": "Phoenix Collective MCP: rural Canada internet, Starlink offers and rebates, Canadian programs, and Canada/US POS cost switching. No sign-in or API key.",
   "mcpServers": {
     "phoenix-collective": {
       "type": "http",

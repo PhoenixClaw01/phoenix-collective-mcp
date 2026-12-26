@@ -1,9 +1,9 @@
 # Plug in
 
-Point your agent here. This is a live, read-only MCP anyone can use. No API key, no sign-in, no account.
+Point your agent here. This is a live MCP anyone can use. No API key, no sign-in, no account.
 
 **Live MCP:** `https://phoenix-collective.app/api/mcp` (Streamable HTTP)  
-**Official MCP Registry:** `io.github.PhoenixClaw01/phoenix-collective@0.1.2`  
+**Official MCP Registry:** `io.github.PhoenixClaw01/phoenix-collective@0.1.8`  
 **Human page:** https://phoenix-collective.app/connect  
 **Privacy:** https://phoenix-collective.app/privacy
 
@@ -15,7 +15,7 @@ https://phoenix-collective.app/api/mcp
 
 ## What it does
 
-17 read-only tools answer from Phoenix Collective's published pages: rebate status by province and the federal program, sourced internet comparisons for Canadian provinces, a Nova Scotia town lookup, current offers, the services list, how the collective operates, partner entry, and a reviewed jobs board (or an honest empty board).
+26 tools answer from Phoenix Collective's published pages: rebate status by province and the federal program, sourced internet comparisons for Canadian provinces, a Nova Scotia town lookup, Starlink offers and setup help, current offers, the services list, how the collective operates, partner entry, a reviewed jobs board, Canadian funding and business-support programs, an agent-readiness score for a public website, and Canada/US POS and payment-processing cost comparisons with a switching verdict. 25 are read-only; `create_checkout` returns a Stripe Checkout link and charges nothing itself.
 
 One read-only prompt, `rural-internet-help`, walks a provincial rebate and the federal benefit, then a sourced comparison, then the Starlink page. It does not write or charge.
 
@@ -25,7 +25,7 @@ One read-only prompt, `rural-internet-help`, walks a provincial rebate and the f
 
 ## What it does not do
 
-- No writes. No orders. No payments. No account changes.
+- No account changes. No tool charges a card; `create_checkout` only returns a Stripe Checkout link.
 - Does not decide anyone's eligibility for a rebate or program.
 - A town lookup is not an address check.
 
