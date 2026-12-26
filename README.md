@@ -3,15 +3,35 @@
 Install files for the **Phoenix Collective MCP**: a public [Model Context Protocol](https://modelcontextprotocol.io) server for rural Canada internet (Starlink offers, satellite rebates, sourced comparisons), Canadian funding and business-support programs, and Canada/US POS and payment-processing cost switching. Answers come from Phoenix Collective's published pages and link to their sources.
 
 - **Endpoint (Streamable HTTP):** `https://phoenix-collective.app/api/mcp`
+- **Live server:** 0.1.9
 - **Official MCP Registry:** `io.github.PhoenixClaw01/phoenix-collective` (version 0.1.8)
+- **npm package:** `phoenix-collective-mcp` 0.2.0
 - **Human page:** <https://phoenix-collective.app/connect>
 - **Privacy:** <https://phoenix-collective.app/privacy>
 - **Auth:** none. No account, no API key, no sign-in.
-- **Writes:** 25 of the 26 tools are read-only (`readOnlyHint: true`). `create_checkout` returns a Stripe Checkout link for the Agent-Ready Fix Kit; it charges nothing itself, and the buyer sees the price on Stripe before paying.
+- **Writes:** 24 of the 25 tools are read-only (`readOnlyHint: true`). `create_checkout` returns a Stripe Checkout link; it charges nothing itself, and the buyer sees the price on Stripe before paying.
 
 This repository holds install and discovery files, plus a small stdio-to-HTTP bridge so clients that only speak stdio can reach the hosted server. It contains no server business logic. Phoenix Collective is independent and claims no affiliation with the providers or programs named in its answers.
 
 ## Install
+
+Point clients at the hosted endpoint. No local server is required.
+
+Claude Code:
+
+```
+claude mcp add --transport http phoenix-collective https://phoenix-collective.app/api/mcp
+```
+
+Cursor, Claude Code, or Windsurf:
+
+```
+npx phoenix-collective-mcp@latest install --client cursor
+npx phoenix-collective-mcp@latest install --client claude
+npx phoenix-collective-mcp@latest install --client windsurf
+```
+
+`--dry-run` prints the merged config and writes nothing. The installer keeps other MCP servers already in the file.
 
 ### Gemini CLI
 
@@ -58,7 +78,7 @@ Sources: [Get started with custom connectors using remote MCP](https://support.c
 
 A tiny, zero-dependency Node package in this repository speaks MCP over stdio and forwards each message to the hosted Streamable HTTP endpoint. No API key, sign-in, or environment variable is needed.
 
-The package `phoenix-collective-mcp` is on npm (0.1.2). Claude Desktop and any other stdio client can use:
+The package `phoenix-collective-mcp` is on npm. Claude Desktop and any other stdio client can use:
 
 ```json
 {
@@ -79,19 +99,6 @@ For the read-only Star Atlas ecosystem node, pass `--server sa`:
     "sa-ecosystem-node": {
       "command": "npx",
       "args": ["-y", "phoenix-collective-mcp", "--server", "sa"]
-    }
-  }
-}
-```
-
-Until the package is on npm, run the script from a clone:
-
-```json
-{
-  "mcpServers": {
-    "phoenix-collective": {
-      "command": "node",
-      "args": ["/absolute/path/to/phoenix-collective-mcp/bin/phoenix-collective-mcp.js"]
     }
   }
 }
@@ -137,7 +144,7 @@ Point a Streamable HTTP client at `https://phoenix-collective.app/api/mcp`.
 
 ## Tools
 
-Live from `tools/list` on 2026-12-25 (server version 0.1.8, 26 tools; all read-only except `create_checkout`):
+Live from `tools/list` on 2026-12-26 (server version 0.1.9, 25 tools; all read-only except `create_checkout`):
 
 | Tool | What it does |
 | --- | --- |
@@ -151,7 +158,6 @@ Live from `tools/list` on 2026-12-25 (server version 0.1.8, 26 tools; all read-o
 | `services_catalog` | The public services list, prices, and request links. Read only. Does not take an order or a payment. |
 | `operating_rules` | How the collective works: who approves, who keeps the accounts, and that this door does not charge. Read only. |
 | `partner_entry` | How to start a partner conversation, and the public brief files. Read only. Does not take an order or a payment. |
-| `jobs_board` | Open reviewed simple jobs, or an honest empty board while none are published. Optional province, town, kind, and remote_ok. Read only. Does not take an order or a payment. |
 | `job_draft_check` | Checks a proposed job and returns problems with a fix hint. Nothing is saved, sent, or announced. Read only. |
 | `trust_levels` | How review labels are computed, how completed-job counts work, and what this door does not do. Read only. Does not take an order or a payment. |
 | `ns_internet_for_town` | Published Nova Scotia home-internet comparison for a town name, with links to the public page and the markdown twin. A town name is not an address check. Omit town for the published summary. Read only. |
@@ -165,7 +171,7 @@ Live from `tools/list` on 2026-12-25 (server version 0.1.8, 26 tools; all read-o
 | `program_status_lookup` | Canadian funding and support programs as open, closed, rolling, or unknown, with the official page and checked date. Read only. |
 | `pos_cost_compare` | Ranks Square, TouchBistro, Shopify POS, Lightspeed Restaurant, Zoho POS and SumUp by 3-year total cost (software, card processing, starter hardware) for a café, restaurant or shop in Canada or the US. Read only. |
 | `pos_switching_verdict` | Honest `stay_put`, `negotiate_first` or `worth_switching` verdict comparing what a business pays today with the tracked POS vendors over 3 years. Read only. |
-| `create_checkout` | Returns a Stripe Checkout link for the Agent-Ready Fix Kit. Charges nothing itself; the buyer pays on Stripe, where the price is shown first. |
+| `create_checkout` | Returns a Stripe Checkout link for a named offer (`fix_kit` or `fix_kit_org`). Charges nothing itself; the buyer pays on Stripe, where the price is shown first. |
 | `order_status` | Looks up a checkout created with `create_checkout` by `session_id`: open, complete or expired, and whether it is paid. Returns no personal or payment details. Read only. |
 
 Suggested order for an internet question: `rebate_check`, then `compare_internet`, then `starlink_offer`. For a POS question: `pos_cost_compare`, then `pos_switching_verdict`.
@@ -174,8 +180,9 @@ Suggested order for an internet question: `rebate_check`, then `compare_internet
 
 | File | Purpose |
 | --- | --- |
-| `server.json` | Mirrors the Official MCP Registry entry. The `packages` field points at the npm package `phoenix-collective-mcp` (published at 0.1.2). |
-| `bin/`, `src/` | Zero-dependency stdio-to-HTTP bridge (`npx -y phoenix-collective-mcp`) |
+| `server.json` | Mirrors the Official MCP Registry entry. The `packages` field points at the npm package `phoenix-collective-mcp`. |
+| `bin/`, `src/` | Zero-dependency installer (`npx phoenix-collective-mcp@latest install`) and stdio-to-HTTP bridge (`npx -y phoenix-collective-mcp`) |
+| `smithery.yaml` | Smithery listing for the remote Streamable HTTP endpoint |
 | `gemini-extension.json`, `GEMINI.md` | Gemini CLI extension |
 | `.mcp.json` | Generic MCP client config |
 | `.grok-plugin/plugin.json` | Grok plugin manifest |

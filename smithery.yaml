@@ -1,0 +1,24 @@
+# Smithery listing for the hosted Phoenix Collective MCP.
+# Remote Streamable HTTP — clients connect to the public URL directly.
+# No local runtime, container, sign-in, or API key.
+
+name: phoenix-collective
+displayName: Phoenix Collective
+description: Rural Canada internet, POS switching, and Wayfinder. Public MCP. No sign-in.
+homepage: https://phoenix-collective.app/connect
+
+runtime: remote
+target: remote
+
+remote:
+  transport: streamable-http
+  url: https://phoenix-collective.app/api/mcp
+
+startCommand:
+  type: streamableHttp
+  url: https://phoenix-collective.app/api/mcp
+  configSchema:
+    type: object
+    properties: {}
+    additionalProperties: false
+  exampleConfig: {}

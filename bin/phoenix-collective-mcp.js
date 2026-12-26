@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { runBridge } from '../src/bridge.js';
+import { runInstall } from '../src/install.js';
 
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
 
@@ -20,13 +21,20 @@ for (const [name, number] of Object.entries(SIGNALS)) {
 process.stdout.on('error', () => {});
 
 try {
-  const code = await runBridge({
-    stdin: process.stdin,
-    stdout: process.stdout,
-    stderr: process.stderr,
-    argv: process.argv.slice(2),
-    signal: controller.signal,
-  });
+  const argv = process.argv.slice(2);
+  const code = argv[0] === 'install'
+    ? await runInstall({
+      argv: argv.slice(1),
+      stdout: process.stdout,
+      stderr: process.stderr,
+    })
+    : await runBridge({
+      stdin: process.stdin,
+      stdout: process.stdout,
+      stderr: process.stderr,
+      argv,
+      signal: controller.signal,
+    });
   if (!interrupted) exitCode = code;
 } catch (error) {
   process.stderr.write(`phoenix-collective-mcp: ${error.message || error}\n`);

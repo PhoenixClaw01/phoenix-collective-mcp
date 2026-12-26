@@ -73,6 +73,15 @@ export async function waitFor(predicate, ms = 5000, label = 'condition') {
   }
 }
 
+/** The initialize result can reach stdout before notifications/initialized is POSTed. */
+export async function waitForInitialized(mock, ms = 5000) {
+  await waitFor(
+    () => mock.requests.some((request) => request.body?.method === 'notifications/initialized'),
+    ms,
+    'notifications/initialized posted',
+  );
+}
+
 export const INIT = {
   jsonrpc: '2.0',
   id: 1,

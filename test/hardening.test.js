@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { helpText, parseArgs, postMessage, validateUrl } from '../src/bridge.js';
 import {
-  INIT, INITIALIZED, listen, parseNdjson, readJson, sse, startBridge, waitFor,
+  INIT, INITIALIZED, listen, parseNdjson, readJson, sse, startBridge, waitFor, waitForInitialized,
 } from './support.js';
 
 const BIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'phoenix-collective-mcp.js');
@@ -110,6 +110,7 @@ test('fix 3: a 404 for a known session drops it, silently re-initializes, and re
     bridge.send(INIT);
     bridge.send(INITIALIZED);
     await waitFor(() => bridge.messages.length >= 1, 5000, 'initialize result');
+    await waitForInitialized(mock);
     mock.dead.add('S1'); // server forgets the session
     bridge.send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     await waitFor(() => bridge.messages.length >= 2, 5000, 'retried result');
@@ -705,6 +706,7 @@ test('rereview 1: a request arriving during 404 renewal waits and is sent on S2,
     bridge.send(INIT);
     bridge.send(INITIALIZED);
     await waitFor(() => bridge.messages.length >= 1, 5000, 'initialize result');
+    await waitForInitialized(mock);
     mock.dead.add('S1');
     bridge.send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     await secondInitializeSeen;
@@ -748,6 +750,7 @@ test('rereview 2: ping then a client response in one chunk keep stdin order', as
     bridge.send(INIT);
     bridge.send(INITIALIZED);
     await waitFor(() => bridge.messages.length >= 1, 5000, 'initialize result');
+    await waitForInitialized(mock);
     // One write, two messages: a request then a client response. The response must not jump the ping.
     bridge.stdin.write([
       JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }),

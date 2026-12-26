@@ -3,7 +3,8 @@
 This extension connects Gemini CLI to the public Phoenix Collective MCP.
 
 - Live endpoint: https://phoenix-collective.app/api/mcp
-- 26 tools (25 read-only): satellite rebate status by province, sourced internet comparisons, Nova Scotia town lookups, Starlink offers, published offers, services, partner entry, a reviewed jobs board, Canadian funding and business-support programs, and Canada/US POS and payment-processing cost comparisons. `create_checkout` returns a Stripe Checkout link and charges nothing itself
+- Live server: 0.1.9
+- 25 tools (24 read-only): satellite rebate status by province, sourced internet comparisons, Nova Scotia town lookups, Starlink offers, published offers, services, partner entry, Canadian funding and business-support programs, and Canada/US POS and payment-processing cost comparisons. `create_checkout` returns a Stripe Checkout link and charges nothing itself
 - No sign-in, no API key, no account
 - Answers come from Phoenix Collective's published pages. Phoenix cannot decide a person's eligibility for a rebate.
 - Official MCP Registry: `io.github.PhoenixClaw01/phoenix-collective@0.1.8`
