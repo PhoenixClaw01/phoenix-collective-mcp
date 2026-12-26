@@ -9,7 +9,7 @@
     {
       "name": "phoenix-collective",
       "source": "./",
-      "description": "MCP for rural Canada internet (satellite rebates, Starlink offers, sourced comparisons), Canadian funding and business-support programs, and Canada/US POS and payment-processing cost switching. 26 tools, no sign-in or API key.",
+      "description": "MCP for rural Canada internet (satellite rebates, Starlink offers, sourced comparisons), Canadian funding and business-support programs, and Canada/US POS and payment-processing cost switching. 25 tools, no sign-in or API key.",
       "homepage": "https://phoenix-collective.app/connect"
     },
     {

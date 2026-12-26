@@ -79,11 +79,12 @@ export function parseArgs(argv, defaults = {}) {
 
 export function helpText() {
   return [
-    'phoenix-collective-mcp — stdio bridge to the public, read-only Phoenix Collective MCP.',
+    'phoenix-collective-mcp — stdio bridge to the public Phoenix Collective MCP.',
     '',
     'Usage:',
     '  npx -y phoenix-collective-mcp',
     '  npx -y phoenix-collective-mcp --server sa',
+    '  npx phoenix-collective-mcp@latest install --client cursor|claude|windsurf',
     '',
     'Options:',
     '  --server collective   Phoenix Collective (default)',

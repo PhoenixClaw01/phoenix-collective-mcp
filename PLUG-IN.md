@@ -3,6 +3,7 @@
 Point your agent here. This is a live MCP anyone can use. No API key, no sign-in, no account.
 
 **Live MCP:** `https://phoenix-collective.app/api/mcp` (Streamable HTTP)  
+**Live server:** 0.1.9  
 **Official MCP Registry:** `io.github.PhoenixClaw01/phoenix-collective@0.1.8`  
 **Human page:** https://phoenix-collective.app/connect  
 **Privacy:** https://phoenix-collective.app/privacy
@@ -13,9 +14,21 @@ One-line snippet:
 https://phoenix-collective.app/api/mcp
 ```
 
+Claude Code:
+
+```
+claude mcp add --transport http phoenix-collective https://phoenix-collective.app/api/mcp
+```
+
+Installer:
+
+```
+npx phoenix-collective-mcp@latest install --client cursor|claude|windsurf
+```
+
 ## What it does
 
-26 tools answer from Phoenix Collective's published pages: rebate status by province and the federal program, sourced internet comparisons for Canadian provinces, a Nova Scotia town lookup, Starlink offers and setup help, current offers, the services list, how the collective operates, partner entry, a reviewed jobs board, Canadian funding and business-support programs, an agent-readiness score for a public website, and Canada/US POS and payment-processing cost comparisons with a switching verdict. 25 are read-only; `create_checkout` returns a Stripe Checkout link and charges nothing itself.
+25 tools answer from Phoenix Collective's published pages: rebate status by province and the federal program, sourced internet comparisons for Canadian provinces, a Nova Scotia town lookup, Starlink offers and setup help, current offers, the services list, how the collective operates, partner entry, Canadian funding and business-support programs, an agent-readiness score for a public website, and Canada/US POS and payment-processing cost comparisons with a switching verdict. 24 are read-only; `create_checkout` returns a Stripe Checkout link and charges nothing itself.
 
 One read-only prompt, `rural-internet-help`, walks a provincial rebate and the federal benefit, then a sourced comparison, then the Starlink page. It does not write or charge.
 

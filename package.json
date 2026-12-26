@@ -1,7 +1,7 @@
 {
   "name": "phoenix-collective-mcp",
-  "version": "0.1.2",
-  "description": "Stdio-to-Streamable-HTTP bridge for the public, read-only Phoenix Collective MCP. No sign-in, no API key, no secrets.",
+  "version": "0.2.0",
+  "description": "Install the hosted Phoenix Collective MCP into Cursor, Claude Code, or Windsurf, or run a stdio-to-Streamable-HTTP bridge. No sign-in, no API key, no secrets.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
