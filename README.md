@@ -1,13 +1,13 @@
 # phoenix-collective-mcp
 
-Install files for the **Phoenix Collective MCP**: a public, read-only [Model Context Protocol](https://modelcontextprotocol.io) server for rural Canada internet help. It answers from Phoenix Collective's published pages: satellite rebate status by province, sourced internet comparisons, a Nova Scotia town lookup, current offers, services, and a reviewed jobs board.
+Install files for the **Phoenix Collective MCP**: a public [Model Context Protocol](https://modelcontextprotocol.io) server for rural Canada internet (Starlink offers, satellite rebates, sourced comparisons), Canadian funding and business-support programs, and Canada/US POS and payment-processing cost switching. Answers come from Phoenix Collective's published pages and link to their sources.
 
 - **Endpoint (Streamable HTTP):** `https://phoenix-collective.app/api/mcp`
-- **Official MCP Registry:** `io.github.PhoenixClaw01/phoenix-collective` (version 0.1.2)
+- **Official MCP Registry:** `io.github.PhoenixClaw01/phoenix-collective` (version 0.1.8)
 - **Human page:** <https://phoenix-collective.app/connect>
 - **Privacy:** <https://phoenix-collective.app/privacy>
 - **Auth:** none. No account, no API key, no sign-in.
-- **Writes:** none. It does not place orders, take payments, or change anything. All tools carry `readOnlyHint: true`.
+- **Writes:** 25 of the 26 tools are read-only (`readOnlyHint: true`). `create_checkout` returns a Stripe Checkout link for the Agent-Ready Fix Kit; it charges nothing itself, and the buyer sees the price on Stripe before paying.
 
 This repository holds install and discovery files, plus a small stdio-to-HTTP bridge so clients that only speak stdio can reach the hosted server. It contains no server business logic. Phoenix Collective is independent and claims no affiliation with the providers or programs named in its answers.
 
@@ -58,7 +58,7 @@ Sources: [Get started with custom connectors using remote MCP](https://support.c
 
 A tiny, zero-dependency Node package in this repository speaks MCP over stdio and forwards each message to the hosted Streamable HTTP endpoint. No API key, sign-in, or environment variable is needed.
 
-The package name `phoenix-collective-mcp` is reserved in this repo and is **not on npm yet**. After it is published, Claude Desktop and any other stdio client can use:
+The package `phoenix-collective-mcp` is on npm (0.1.2). Claude Desktop and any other stdio client can use:
 
 ```json
 {
@@ -112,7 +112,7 @@ Each stdin and stdout message is one JSON object followed by a newline. Logs go 
 
 Do not turn on Developer mode. On ChatGPT on the web, open **Plugins**, select the plus button, then **Add custom MCP server**. Enter a name. Under Connection, enter `https://phoenix-collective.app/api/mcp`. Set authentication to **No authentication**. Acknowledge the risk warning, then select **Create as a plugin**. Install the plugin before using it. In a chat, type `@` and select it.
 
-OpenAI's help center says full custom MCP connections are for ChatGPT Business and Enterprise/Edu on the web. On Business, only admins and owners can create and publish them. On Enterprise/Edu, admins control who can create a connection, and only admins and owners can publish it. The same article says Pro accounts can connect a custom MCP server for read and fetch tools. Every tool on this server is read-only.
+OpenAI's help center says full custom MCP connections are for ChatGPT Business and Enterprise/Edu on the web. On Business, only admins and owners can create and publish them. On Enterprise/Edu, admins control who can create a connection, and only admins and owners can publish it. The same article says Pro accounts can connect a custom MCP server for read and fetch tools. All tools except `create_checkout` are read-only.
 
 Sources: [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and [Add custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server).
 
@@ -137,7 +137,7 @@ Point a Streamable HTTP client at `https://phoenix-collective.app/api/mcp`.
 
 ## Tools
 
-Live from `tools/list` on 2026-11-28 (server version 0.1.2, 17 tools, all read-only):
+Live from `tools/list` on 2026-12-25 (server version 0.1.8, 26 tools; all read-only except `create_checkout`):
 
 | Tool | What it does |
 | --- | --- |
@@ -158,14 +158,23 @@ Live from `tools/list` on 2026-11-28 (server version 0.1.2, 17 tools, all read-o
 | `listing_self_check` | The free Maps listing questions, or a review of answers you already have. Links the public self-check page and the offer markdown. It does not call Google and it does not rank a listing. Read only. |
 | `public_programs_lookup` | Published provincial satellite rebate rows, Build Nova Scotia, and the federal Connecting Families Initiative. Omit province for the summary. Optional program: rebates, build-ns, or connecting-families. Phoenix cannot decide eligibility. Read only. |
 | `phoenix_about` | Public offers in plain language, with request links. Read only. Does not take an order or a payment. |
+| `agent_readiness_check` | Scores one public website out of 100 on 12 checks of what an AI agent or crawler can read, with the three fixes worth the most points. Read only. |
+| `funding_eligibility_check` | Eligibility-rule fit of ACOA and Nova Scotia programs against an optional business profile. Phoenix cannot decide eligibility. Read only. |
+| `ns_innovation_hubs` | Nova Scotia innovation hubs, incubators, regional enterprise networks, Nova Scotia Works, and chambers, with source links. Read only. |
+| `business_support_lookup` | National and provincial Canadian business support directory: agencies, Community Futures, networks, hubs, associations, chambers, and federal RDAs. Read only. |
+| `program_status_lookup` | Canadian funding and support programs as open, closed, rolling, or unknown, with the official page and checked date. Read only. |
+| `pos_cost_compare` | Ranks Square, TouchBistro, Shopify POS, Lightspeed Restaurant, Zoho POS and SumUp by 3-year total cost (software, card processing, starter hardware) for a café, restaurant or shop in Canada or the US. Read only. |
+| `pos_switching_verdict` | Honest `stay_put`, `negotiate_first` or `worth_switching` verdict comparing what a business pays today with the tracked POS vendors over 3 years. Read only. |
+| `create_checkout` | Returns a Stripe Checkout link for the Agent-Ready Fix Kit. Charges nothing itself; the buyer pays on Stripe, where the price is shown first. |
+| `order_status` | Looks up a checkout created with `create_checkout` by `session_id`: open, complete or expired, and whether it is paid. Returns no personal or payment details. Read only. |
 
-Suggested order for an internet question: `rebate_check`, then `compare_internet`, then `starlink_offer`.
+Suggested order for an internet question: `rebate_check`, then `compare_internet`, then `starlink_offer`. For a POS question: `pos_cost_compare`, then `pos_switching_verdict`.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `server.json` | Mirrors the Official MCP Registry entry. The `packages` field is prepared for a later Registry publish; the npm package itself is not published yet. |
+| `server.json` | Mirrors the Official MCP Registry entry. The `packages` field points at the npm package `phoenix-collective-mcp` (published at 0.1.2). |
 | `bin/`, `src/` | Zero-dependency stdio-to-HTTP bridge (`npx -y phoenix-collective-mcp`) |
 | `gemini-extension.json`, `GEMINI.md` | Gemini CLI extension |
 | `.mcp.json` | Generic MCP client config |

@@ -1,7 +1,7 @@
 {
   "name": "phoenix-collective",
-  "version": "0.1.2",
-  "description": "Read-only Phoenix Collective MCP at phoenix-collective.app: rural Canada internet help, province rebate status, sourced comparisons, local offers, services, and a jobs board. No sign-in or API key. No writes, orders, or payments.",
+  "version": "0.1.8",
+  "description": "Phoenix Collective MCP at phoenix-collective.app: rural Canada internet, Starlink offers and rebates, Canadian programs, and Canada/US POS and payment-processing cost switching. No sign-in or API key.",
   "author": {
     "name": "PhoenixClaw01",
     "url": "https://github.com/PhoenixClaw01"

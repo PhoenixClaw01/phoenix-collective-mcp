@@ -9,7 +9,7 @@
     {
       "name": "phoenix-collective",
       "source": "./",
-      "description": "Read-only MCP for rural Canada internet help: satellite rebate status by province, sourced plan comparisons, a Nova Scotia town lookup, local offers, and a reviewed jobs board. 17 tools, no sign-in or API key.",
+      "description": "MCP for rural Canada internet (satellite rebates, Starlink offers, sourced comparisons), Canadian funding and business-support programs, and Canada/US POS and payment-processing cost switching. 26 tools, no sign-in or API key.",
       "homepage": "https://phoenix-collective.app/connect"
     },
     {
